@@ -1,4 +1,5 @@
 <?php
+require_once 'auth.php';
 require 'conexao.php';
 
 // --- CARDS DE RESUMO (KPIs) ---
@@ -48,7 +49,6 @@ $sqlCidadeFalha = "
 ";
 $cidadeFalhaRows = $pdo->query($sqlCidadeFalha)->fetchAll();
 
-// Agrupa os tipos de falha por cidade para filtragem instantânea no navegador
 $falhasPorCidade = [];
 foreach ($cidadeFalhaRows as $row) {
     $falhasPorCidade[$row['cidade']][] = [
@@ -67,11 +67,14 @@ foreach ($cidadeFalhaRows as $row) {
         body { font-family: Arial, sans-serif; background: #f3f4f6; margin: 0; padding: 20px; color: #1f2937; }
         .header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; }
         .header h1 { margin: 0; font-size: 24px; }
-        .header-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+        .user-info { font-size: 13px; color: #4b5563; margin-top: 4px; }
+        .header-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
         .btn { padding: 10px 16px; text-decoration: none; border-radius: 6px; font-weight: bold; font-size: 14px; color: #fff; }
         .btn-blue { background: #2563eb; }
         .btn-purple { background: #7c3aed; }
         .btn-green { background: #16a34a; }
+        .btn-teal { background: #0f766e; }
+        .btn-red { background: #dc2626; }
 
         .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; margin-bottom: 20px; }
         .kpi-card { background: #fff; padding: 18px; border-radius: 10px; box-shadow: 0 2px 6px rgba(0,0,0,0.08); border-left: 5px solid #2563eb; }
@@ -98,11 +101,21 @@ foreach ($cidadeFalhaRows as $row) {
 <body>
 
     <div class="header">
-        <h1>Dashboard de Ocorrências — METRO_LESTE</h1>
+        <div>
+            <h1>Dashboard de Ocorrências — METRO_LESTE</h1>
+            <div class="user-info">
+                Logado como: <strong><?= htmlspecialchars($_SESSION['usuario_nome'] ?? '') ?></strong>
+                (<?= htmlspecialchars($_SESSION['usuario_permissao'] ?? '') ?>)
+            </div>
+        </div>
         <div class="header-actions">
             <a href="ocorrencias.php" class="btn btn-blue">Gerenciar Ocorrências</a>
             <a href="rendicao.php" target="_blank" class="btn btn-purple">Passagem de Turno / Rendição</a>
             <a href="exportar.php" class="btn btn-green">Extrair Todos os Dados (CSV)</a>
+            <?php if (isAdmin()): ?>
+                <a href="usuarios.php" class="btn btn-teal">Administrar Usuários</a>
+            <?php endif; ?>
+            <a href="logout.php" class="btn btn-red">Sair</a>
         </div>
     </div>
 
@@ -179,7 +192,6 @@ foreach ($cidadeFalhaRows as $row) {
     </div>
 
     <script>
-        // 1. Pendentes x Técnicos
         const pendentes = <?= json_encode($pendentesData) ?>;
         if (pendentes.length > 0) {
             new Chart(document.getElementById('chartPendentes'), {
@@ -200,7 +212,6 @@ foreach ($cidadeFalhaRows as $row) {
             });
         }
 
-        // 2. Falhas Totais por Tipo
         const totalFalhas = <?= json_encode($totalFalhasData) ?>;
         if (totalFalhas.length > 0) {
             new Chart(document.getElementById('chartTotalFalhas'), {
@@ -222,7 +233,6 @@ foreach ($cidadeFalhaRows as $row) {
             });
         }
 
-        // 3. Painel Interativo: Cidades (Esquerda) -> Detalhe de Falhas (Direita)
         const totalPorCidade = <?= json_encode($totalPorCidade) ?>;
         const falhasPorCidade = <?= json_encode($falhasPorCidade) ?>;
 
@@ -262,7 +272,6 @@ foreach ($cidadeFalhaRows as $row) {
                 document.getElementById('selectCidade').value = cidade;
                 document.getElementById('tituloDetalhe').textContent = 'Tipos de Falha — ' + cidade;
 
-                // Destaca a barra selecionada no gráfico da esquerda
                 chartCidades.data.datasets[0].backgroundColor = coresBarra();
                 chartCidades.update();
 
@@ -295,7 +304,6 @@ foreach ($cidadeFalhaRows as $row) {
                 selecionarCidade(this.value);
             });
 
-            // Carrega a primeira cidade automaticamente
             selecionarCidade(cidadeAtiva);
         }
     </script>

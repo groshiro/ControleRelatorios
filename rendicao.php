@@ -1,4 +1,5 @@
 <?php
+require_once 'auth.php';
 require 'conexao.php';
 
 $mensagem = '';
@@ -44,7 +45,7 @@ if (isset($_GET['msg']) && $_GET['msg'] === 'ok') {
 
 // --- BUSCAR APENAS TICKETS EM ABERTO (NÃO CONCLUÍDOS) ---
 $ticketsAbertos = $pdo->query("
-    SELECT id, data, incidente, ticket, evento, cidade, tecnicos, rendicao
+    SELECT id, data, ticket, incidente, evento, cidade, tecnicos, rendicao
     FROM ocorrencias
     WHERE concluido = 'NÃO'
     ORDER BY data DESC
@@ -93,8 +94,8 @@ function e($valor) {
             <table>
                 <thead>
                     <tr>
-                        <th>Ticket</th>
-                        <th>Incidente</th>
+                        <th>Tipo Ticket</th>
+                        <th>Numero Ticket</th>
                         <th>Evento</th>
                         <th>Cidade</th>
                         <th>Técnico(s) Atuando</th>

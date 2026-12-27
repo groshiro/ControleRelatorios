@@ -1,4 +1,5 @@
 <?php
+require_once 'auth.php';
 require 'conexao.php';
 require 'listas.php';
 
@@ -62,7 +63,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['acao']) && $_POST['ac
     $ticket = $_POST['ticket'];
     $incidente = strtoupper(trim($_POST['incidente']));
 
-    // Validação do formato do incidente conforme o ticket
     $padroes = [
         'OUTAGE' => '/^INM0000\d{7}$/',
         'RAL'    => '/^RAL-\d{6}\/\d{4}$/',
@@ -81,6 +81,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['acao']) && $_POST['ac
         ':ticket'                => $ticket,
         ':evento'                => trim($_POST['evento']),
         ':endereco'              => trim($_POST['endereco']),
+        ':ponto_teste'           => trim($_POST['ponto_teste'] ?? ''),
+        ':observacoes'           => trim($_POST['observacoes'] ?? ''),
         ':falha'                 => $_POST['falha'],
         ':tecnicos'              => trim($_POST['tecnicos']),
         ':rendicao'              => trim($_POST['rendicao']),
@@ -98,6 +100,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['acao']) && $_POST['ac
                     ticket = :ticket,
                     evento = :evento,
                     endereco = :endereco,
+                    ponto_teste = :ponto_teste,
+                    observacoes = :observacoes,
                     falha = :falha,
                     tecnicos = :tecnicos,
                     rendicao = :rendicao,
@@ -113,10 +117,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['acao']) && $_POST['ac
     } else {
         $sql = "INSERT INTO ocorrencias (
                     status_relatorios, data, incidente, ticket, evento, endereco,
-                    falha, tecnicos, rendicao, concluido, responsavel_relatorio, area, cidade
+                    ponto_teste, observacoes, falha, tecnicos, rendicao, concluido,
+                    responsavel_relatorio, area, cidade
                 ) VALUES (
                     :status_relatorios, :data, :incidente, :ticket, :evento, :endereco,
-                    :falha, :tecnicos, :rendicao, :concluido, :responsavel_relatorio, :area, :cidade
+                    :ponto_teste, :observacoes, :falha, :tecnicos, :rendicao, :concluido,
+                    :responsavel_relatorio, :area, :cidade
                 )";
         $pdo->prepare($sql)->execute($dados);
         header("Location: ocorrencias.php?msg=criado");
@@ -181,7 +187,8 @@ $dataInput = $registroEdicao
         .form-group { display: flex; flex-direction: column; }
         .form-group.full { grid-column: 1 / -1; }
         label { font-size: 13px; font-weight: bold; margin-bottom: 5px; color: #374151; }
-        input, select { padding: 8px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 14px; }
+        input, select, textarea { padding: 8px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 14px; font-family: Arial, sans-serif; }
+        textarea { resize: vertical; min-height: 60px; }
         .actions { margin-top: 18px; display: flex; gap: 10px; }
         .table-wrap { overflow-x: auto; }
         table { width: 100%; border-collapse: collapse; font-size: 13px; }
@@ -245,7 +252,7 @@ $dataInput = $registroEdicao
                 </div>
 
                 <div class="form-group">
-                    <label>Ticket</label>
+                    <label>Tipo Ticket (RAL, REC, OUTAGE)</label>
                     <select name="ticket" id="campoTicket" required>
                         <?php foreach ($LISTA_TICKET as $op): ?>
                             <option value="<?= e($op) ?>" <?= ($registroEdicao['ticket'] ?? '') === $op ? 'selected' : '' ?>>
@@ -256,7 +263,7 @@ $dataInput = $registroEdicao
                 </div>
 
                 <div class="form-group">
-                    <label>Incidente</label>
+                    <label>Numero Ticket</label>
                     <input type="text" name="incidente" id="campoIncidente" value="<?= e($registroEdicao['incidente'] ?? '') ?>" required>
                 </div>
 
@@ -324,6 +331,16 @@ $dataInput = $registroEdicao
                     </select>
                 </div>
 
+                <div class="form-group">
+                    <label>Ponto de Teste</label>
+                    <input type="text" name="ponto_teste" value="<?= e($registroEdicao['ponto_teste'] ?? '') ?>" placeholder="Ex.: CEO-04 / DIO Hub GRU">
+                </div>
+
+                <div class="form-group full">
+                    <label>Observações</label>
+                    <textarea name="observacoes" placeholder="Detalhes adicionais da ocorrência..."><?= e($registroEdicao['observacoes'] ?? '') ?></textarea>
+                </div>
+
                 <div class="form-group full">
                     <label>Endereço</label>
                     <input type="text" name="endereco" value="<?= e($registroEdicao['endereco'] ?? '') ?>">
@@ -351,10 +368,12 @@ $dataInput = $registroEdicao
                         <th>ID</th>
                         <th>Status</th>
                         <th>Data</th>
-                        <th>Incidente</th>
-                        <th>Ticket</th>
+                        <th>Numero Ticket</th>
+                        <th>Tipo Ticket</th>
                         <th>Cidade</th>
                         <th>Endereço</th>
+                        <th>Ponto de Teste</th>
+                        <th>Observações</th>
                         <th>Falha</th>
                         <th>Técnicos (Atuando)</th>
                         <th>Rendição</th>
@@ -372,6 +391,8 @@ $dataInput = $registroEdicao
                             <td><?= e($row['ticket']) ?></td>
                             <td><?= e($row['cidade']) ?></td>
                             <td><?= e($row['endereco']) ?></td>
+                            <td><?= e($row['ponto_teste'] ?? '') ?></td>
+                            <td><?= e($row['observacoes'] ?? '') ?></td>
                             <td><?= e($row['falha']) ?></td>
                             <td><?= e($row['tecnicos']) ?></td>
                             <td><?= e($row['rendicao']) ?></td>
@@ -397,7 +418,7 @@ $dataInput = $registroEdicao
                         </tr>
                     <?php endforeach; ?>
                     <?php if (empty($ocorrencias)): ?>
-                        <tr><td colspan="12">Nenhuma ocorrência cadastrada.</td></tr>
+                        <tr><td colspan="14">Nenhuma ocorrência cadastrada.</td></tr>
                     <?php endif; ?>
                 </tbody>
             </table>
@@ -409,7 +430,7 @@ $dataInput = $registroEdicao
         <div class="modal-box">
             <h3>Rendição — Troca de Turno</h3>
             <div class="modal-info">
-                <strong>Incidente:</strong> <span id="modalIncidente"></span><br>
+                <strong>Numero Ticket:</strong> <span id="modalIncidente"></span><br>
                 <strong>Técnico(s) Saindo:</strong> <span id="modalTecnicoAtual"></span>
             </div>
             <form method="POST" action="ocorrencias.php">
@@ -435,7 +456,6 @@ $dataInput = $registroEdicao
     </div>
 
     <script>
-        // --- Validação dinâmica do formato de Incidente ---
         const regrasIncidente = {
             'OUTAGE': {
                 pattern: '^INM0000[0-9]{7}$',
@@ -472,7 +492,6 @@ $dataInput = $registroEdicao
         });
         atualizarRegraIncidente();
 
-        // --- Modal de Rendição ---
         function abrirModalRendicao(id, incidente, tecnicoAtual) {
             document.getElementById('modalId').value = id;
             document.getElementById('modalIncidente').textContent = incidente;
